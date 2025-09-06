@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 import json
 
 from pydantic import BaseModel,Field,computed_field
-from typing import Annotated,Literal
+from typing import Annotated,Literal,Optional
 
 class Patient(BaseModel):
 
@@ -31,7 +31,16 @@ class Patient(BaseModel):
             return "normal"
         else:
             return "obtuse"
-    
+        
+class Patient_update(BaseModel):
+    name : Annotated[Optional[str], Field(description="Name of the patient", default=None)]
+    city : Annotated[Optional[str], Field(description ="City u reside in", default=None)]
+    age : Annotated[Optional[int], Field(gt=0, lt=120, description="Enter the age of the patient.", default=None)]
+    gender : Annotated[Optional[Literal['male','feamle','others']], Field(description="enter your gender.", default=None)] 
+    height : Annotated[Optional[float], Field(gt=0, description="enter the height of the patient", default=None)]
+    weight : Annotated[Optional[float], Field(gt=0, description="enter the weight of the patient", default=None)]
+
+
 
 
 app = FastAPI()
@@ -96,4 +105,52 @@ def creat_patient(patient: Patient):
     save_data(data)
 
     return JSONResponse(status_code=201, content={"details" : "the data hase bee savedd.!"})
+
+@app.put("/edit/{patient_id}")
+def  update_patient(patient_id : str , patient_update: Patient_update):
+    
+    data = load_data()
+
+    if patient_id not in data:
+        raise HTTPException(status_code=400 , detail={"detils" : "the id not exists in the DB"})
+    
+    existing_patient_info = data[patient_id]
+
+    updated_patient_info = patient_update.model_dump(exclude_unset=True)
+
+    for key,value in  updated_patient_info.items():
+        existing_patient_info[key] = value
+    
+    existing_patient_info['id'] = patient_id
+
+    patient_pydantic_obj = Patient(**existing_patient_info)
+
+    existing_patient_info = patient_pydantic_obj.model_dump(exclude=['id'])
+
+
+    data[patient_id] = existing_patient_info
+
+    save_data(data)
+
+    return JSONResponse(status_code=200, content={"deatails": "pattient updated suscess fully"})
+    
+@app.delete("/delete/{patient_id}")
+def delete_patient(patient_id : str):
+    
+    data = load_data()
+
+    if patient_id not in data:
+        raise HTTPException(status_code=400, detail="endhi ro idhi patient e ledhu")
+    
+    new_dic = {}
+
+    for key,value in data.items():
+        if key == patient_id:
+            continue 
+        else:
+            new_dic[key] = value 
+    
+    save_data(new_dic)
+
+    raise JSONResponse(status_code=200, content={"details" : "executed suscessfully"})
 
